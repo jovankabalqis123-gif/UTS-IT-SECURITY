@@ -1,0 +1,53 @@
+# Security - NEVER commit these files!
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+.env
+config.json
+
+# Dependencies
+node_modules/
+package-lock.json
+
+# Uploads and signed PDFs
+uploads/*
+!uploads/.gitkeep
+signed_pdfs/*
+!signed_pdfs/.gitkeep
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Testing
+coverage/
+.nyc_output/
+
+# Production
+build/
+dist/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Sample PDFs (optional - uncomment to exclude)
+# sample-*.pdf

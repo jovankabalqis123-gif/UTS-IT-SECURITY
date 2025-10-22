@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  ttd-7c:
+    build: .
+    container_name: ttd-7c-app
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./signed_pdfs:/app/signed_pdfs
+      - ./private_key.pem:/app/private_key.pem:ro
+      - ./public_key.pem:/app/public_key.pem:ro
+      - ./certificate.pem:/app/certificate.pem:ro
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    restart: unless-stopped
+    networks:
+      - ttd-network
+
+networks:
+  ttd-network:
+    driver: bridge

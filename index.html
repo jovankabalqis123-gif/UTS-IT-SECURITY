@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Tanda Tangan Digital</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f4f9; color: #333; max-width: 800px; margin: 40px auto; padding: 20px; box-shadow: 0 0 10px rgba(0,0,0,0.1); border-radius: 8px; }
+        h1, h2 { text-align: center; color: #444; }
+        .container { background: #fff; padding: 25px; border-radius: 8px; margin-bottom: 20px; }
+        textarea { width: 98%; min-height: 100px; padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
+        button { display: block; width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; font-size: 1.1rem; cursor: pointer; margin-top: 10px; }
+        button:hover { background-color: #0056b3; }
+        pre { background-color: #eee; padding: 10px; border-radius: 4px; white-space: pre-wrap; word-wrap: break-word; font-size: 0.9rem; }
+        #verification-result { margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold; font-size: 1.2rem; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .failure { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+
+    <h1>Demo Tanda Tangan Digital</h1>
+
+    <!-- PDF Signing Section -->
+    <div class="container">
+        <h2>📄 1. Tanda Tangan Digital PDF</h2>
+        <div style="margin-bottom: 20px;">
+            <label for="pdf-upload">Pilih File PDF:</label><br>
+            <input type="file" id="pdf-upload" accept=".pdf" style="margin-top: 10px; margin-bottom: 15px;">
+            <button id="upload-button">Upload PDF</button>
+        </div>
+        
+        <div id="pdf-info" style="display: none; margin-bottom: 20px; padding: 15px; background: #e8f4f8; border-radius: 5px;">
+            <h4>File PDF berhasil diupload:</h4>
+            <p id="pdf-filename"></p>
+        </div>
+        
+        <div id="signing-form" style="display: none;">
+            <h3>Informasi Penandatangan:</h3>
+            <label for="signer-name">Nama Penandatangan:</label>
+            <input type="text" id="signer-name" placeholder="Masukkan nama Anda" style="width: 98%; padding: 8px; margin: 5px 0 15px 0;">
+            
+            <label for="sign-reason">Alasan Penandatanganan:</label>
+            <input type="text" id="sign-reason" placeholder="Contoh: Persetujuan dokumen" style="width: 98%; padding: 8px; margin: 5px 0 15px 0;">
+            
+            <label for="sign-location">Lokasi:</label>
+            <input type="text" id="sign-location" placeholder="Contoh: Jakarta, Indonesia" style="width: 98%; padding: 8px; margin: 5px 0 15px 0;">
+            
+            <label for="signature-area">Area Tanda Tangan:</label>
+            <select id="signature-area" style="width: 100%; padding: 8px; margin: 5px 0 15px 0;">
+                <option value="">Auto-detect berdasarkan nama</option>
+                <option value="0">Ketua/Sekretaris Program Studi (Kiri)</option>
+                <option value="1">Dosen PA (Tengah)</option>
+                <option value="2">Mahasiswa (Kanan)</option>
+            </select>
+            
+            <label for="code-type">Jenis Kode Verifikasi:</label>
+            <select id="code-type" style="width: 100%; padding: 8px; margin: 5px 0 15px 0;">
+                <option value="qrcode">QR Code (Kotak)</option>
+                <option value="barcode">Barcode (Horizontal)</option>
+            </select>
+            
+            <button id="sign-pdf-button">🖊️ Tanda Tangani PDF</button>
+        </div>
+        
+        <div id="signed-result" style="display: none; margin-top: 20px;">
+            <h3>✅ PDF Berhasil Ditandatangani!</h3>
+            <p id="download-info"></p>
+            <a id="download-link" href="#" download style="display: inline-block; padding: 10px 20px; background: #28a745; color: white; text-decoration: none; border-radius: 5px; margin-top: 10px;">📥 Download PDF Tertandatangani</a>
+        </div>
+    </div>
+
+    <!-- PDF Verification Section -->
+    <div class="container">
+        <h2>🔍 2. Verifikasi Tanda Tangan PDF</h2>
+        
+        <div style="background: #f8f9fa; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+            <strong>Pilih Metode Verifikasi:</strong><br>
+            <label style="margin: 10px 0; display: block;">
+                <input type="radio" name="verify-method" value="filename" checked> 
+                Verifikasi dengan Nama File
+            </label>
+            <label style="margin: 10px 0; display: block;">
+                <input type="radio" name="verify-method" value="upload"> 
+                Verifikasi dengan Upload File PDF
+            </label>
+        </div>
+        
+        <div id="verify-filename-section">
+            <label for="verify-filename">Nama File PDF yang Ditandatangani:</label>
+            <input type="text" id="verify-filename" placeholder="Contoh: signed-abc123-document.pdf" style="width: 98%; padding: 8px; margin: 5px 0 15px 0;">
+            <button id="verify-pdf-button">Verifikasi PDF</button>
+        </div>
+        
+        <div id="verify-upload-section" style="display: none;">
+            <label for="verify-pdf-upload">Upload File PDF untuk Verifikasi:</label><br>
+            <input type="file" id="verify-pdf-upload" accept=".pdf" style="margin: 10px 0;">
+            <button id="verify-pdf-upload-button">Verifikasi File PDF</button>
+        </div>
+        
+        <div id="pdf-verification-result"></div>
+        
+        <div style="margin-top: 15px; padding: 10px; background: #e2e3e5; border-radius: 4px; font-size: 0.9rem;">
+            <strong>💡 Tips:</strong><br>
+            • <strong>Nama File</strong>: Untuk PDF yang ada di server<br>
+            • <strong>Upload File</strong>: Untuk memverifikasi file PDF dari komputer Anda<br>
+            • Upload method akan mendeteksi apakah file telah dimodifikasi
+        </div>
+    </div>
+
+    <!-- Positioning Tools Section -->
+    <div class="container" style="background: #f8f9fa; border: 1px dashed #ccc;">
+        <h2>🔧 2.5. Positioning Tools</h2>
+        <p style="font-size: 0.9rem; color: #666;">Tools untuk fine-tune posisi barcode/QR code dengan akurat.</p>
+        
+        <div style="margin: 15px 0;">
+            <a href="/position-tool" target="_blank" style="display: inline-block; padding: 10px 20px; background: #28a745; color: white; text-decoration: none; border-radius: 5px; margin-right: 10px;">
+                🎯 Simple Position Tool
+            </a>
+            <a href="/pdf-viewer" target="_blank" style="display: inline-block; padding: 10px 20px; background: #17a2b8; color: white; text-decoration: none; border-radius: 5px; margin-right: 10px;">
+                🖼️ Advanced PDF Viewer
+            </a>
+            <button id="debug-position-button" style="background: #6c757d;">Debug Position Info</button>
+        </div>
+        
+        <div id="debug-result" style="margin-top: 10px;"></div>
+        
+        <div style="font-size: 0.85rem; color: #666; margin-top: 10px;">
+            <strong>Recommended:</strong> Use Simple Position Tool untuk coordinate adjustment yang mudah dan cepat.
+        </div>
+    </div>
+
+    <!-- QR Code Verification Section -->
+    <div class="container">
+        <h2>📱 3. Verifikasi QR Code</h2>
+        <p style="font-size: 0.9rem; color: #666; margin-bottom: 15px;">Scan QR code dari PDF yang ditandatangani dan paste data QR code di sini untuk verifikasi cepat.</p>
+        <label for="qr-data">Data QR Code:</label>
+        <textarea id="qr-data" placeholder='Paste data QR code di sini, contoh: {"id":"abc123","signer":"John Doe","timestamp":"2023-...","document":"file.pdf"}' style="width: 98%; min-height: 80px; padding: 8px; margin: 5px 0 15px 0; font-size: 0.85rem;"></textarea>
+        <button id="verify-qr-button">Verifikasi QR Code</button>
+        <div id="qr-verification-result"></div>
+    </div>
+
+    <!-- Original Text Signing (kept for backward compatibility) -->
+    <div class="container">
+        <h2>📝 4. Tanda Tangan Teks (Legacy)</h2>
+        <label for="document-to-sign">Isi Dokumen:</label>
+        <textarea id="document-to-sign">Ini adalah dokumen rahasia yang akan saya tanda tangani secara digital.</textarea>
+        <button id="sign-button">Tanda Tangani Dokumen Ini</button>
+        <h3>Tanda Tangan (Signature):</h3>
+        <pre id="signature-output">Tanda tangan akan muncul di sini...</pre>
+    </div>
+
+    <div class="container">
+        <h2>✅ 5. Verifikasi Tanda Tangan Teks</h2>
+        <label for="document-to-verify">Dokumen yang Diterima:</label>
+        <textarea id="document-to-verify"></textarea>
+        <label for="signature-to-verify">Tanda Tangan yang Diterima:</label>
+        <pre id="signature-to-verify"></pre>
+        <button id="verify-button">Verifikasi Keaslian</button>
+        <div id="verification-result"></div>
+    </div>
+
+    <script>
+        // --- PDF Elements ---
+        const pdfUploadEl = document.getElementById('pdf-upload');
+        const uploadButton = document.getElementById('upload-button');
+        const pdfInfoEl = document.getElementById('pdf-info');
+        const pdfFilenameEl = document.getElementById('pdf-filename');
+        const signingFormEl = document.getElementById('signing-form');
+        const signPdfButton = document.getElementById('sign-pdf-button');
+        const signedResultEl = document.getElementById('signed-result');
+        const downloadInfoEl = document.getElementById('download-info');
+        const downloadLinkEl = document.getElementById('download-link');
+        
+        const verifyFilenameEl = document.getElementById('verify-filename');
+        const verifyPdfButton = document.getElementById('verify-pdf-button');
+        const pdfVerificationResultEl = document.getElementById('pdf-verification-result');
+        
+        // QR Code verification elements
+        const qrDataEl = document.getElementById('qr-data');
+        const verifyQrButton = document.getElementById('verify-qr-button');
+        const qrVerificationResultEl = document.getElementById('qr-verification-result');
+        
+        // Debug elements
+        const debugPositionButton = document.getElementById('debug-position-button');
+        const debugResultEl = document.getElementById('debug-result');
+        
+        // File upload verification elements
+        const verifyPdfUploadButton = document.getElementById('verify-pdf-upload-button');
+        const verifyPdfUpload = document.getElementById('verify-pdf-upload');
+        
+        // --- Text Elements (Legacy) ---
+        const docToSignEl = document.getElementById('document-to-sign');
+        const signButton = document.getElementById('sign-button');
+        const signatureOutputEl = document.getElementById('signature-output');
+
+        const docToVerifyEl = document.getElementById('document-to-verify');
+        const signatureToVerifyEl = document.getElementById('signature-to-verify');
+        const verifyButton = document.getElementById('verify-button');
+        const verificationResultEl = document.getElementById('verification-result');
+        
+        let currentUploadedFile = null;
+        
+        // --- Setup Verification Method Switching ---
+        const verifyMethodRadios = document.querySelectorAll('input[name="verify-method"]');
+        verifyMethodRadios.forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const filenameSection = document.getElementById('verify-filename-section');
+                const uploadSection = document.getElementById('verify-upload-section');
+                
+                if (e.target.value === 'filename') {
+                    filenameSection.style.display = 'block';
+                    uploadSection.style.display = 'none';
+                } else if (e.target.value === 'upload') {
+                    filenameSection.style.display = 'none';
+                    uploadSection.style.display = 'block';
+                }
+            });
+        });
+        
+        // --- PDF Upload Function ---
+        uploadButton.addEventListener('click', async () => {
+            const file = pdfUploadEl.files[0];
+            if (!file) {
+                alert('Silakan pilih file PDF terlebih dahulu!');
+                return;
+            }
+            
+            if (file.type !== 'application/pdf') {
+                alert('File harus berformat PDF!');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('pdf', file);
+            
+            try {
+                uploadButton.textContent = 'Uploading...';
+                uploadButton.disabled = true;
+                
+                const response = await fetch('/upload-pdf', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    currentUploadedFile = result.filename;
+                    pdfFilenameEl.textContent = result.originalname + ' (' + result.filename + ')';
+                    pdfInfoEl.style.display = 'block';
+                    signingFormEl.style.display = 'block';
+                    signedResultEl.style.display = 'none';
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Upload error: ' + error.message);
+            } finally {
+                uploadButton.textContent = 'Upload PDF';
+                uploadButton.disabled = false;
+            }
+        });
+        
+        // --- PDF Signing Function ---
+        signPdfButton.addEventListener('click', async () => {
+            if (!currentUploadedFile) {
+                alert('Silakan upload PDF terlebih dahulu!');
+                return;
+            }
+            
+            const signerName = document.getElementById('signer-name').value;
+            const reason = document.getElementById('sign-reason').value;
+            const location = document.getElementById('sign-location').value;
+            const signatureArea = document.getElementById('signature-area').value;
+            const codeType = document.getElementById('code-type').value;
+            
+            if (!signerName) {
+                alert('Nama penandatangan harus diisi!');
+                return;
+            }
+            
+            try {
+                signPdfButton.textContent = 'Menandatangani...';
+                signPdfButton.disabled = true;
+                
+                const response = await fetch('/sign-pdf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        filename: currentUploadedFile,
+                        signerName: signerName,
+                        reason: reason,
+                        location: location,
+                        signatureArea: signatureArea,
+                        codeType: codeType
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    downloadInfoEl.innerHTML = `File: ${result.signedFilename}<br>Penandatangan: ${result.signatureInfo.signer}<br>Waktu: ${new Date(result.signatureInfo.timestamp).toLocaleString()}`;
+                    downloadLinkEl.href = result.downloadUrl;
+                    downloadLinkEl.download = result.signedFilename;
+                    signedResultEl.style.display = 'block';
+                    
+                    // Auto fill verification field
+                    verifyFilenameEl.value = result.signedFilename;
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Signing error: ' + error.message);
+            } finally {
+                signPdfButton.textContent = '🖊️ Tanda Tangani PDF';
+                signPdfButton.disabled = false;
+            }
+        });
+        
+        // --- PDF Verification Function ---
+        verifyPdfButton.addEventListener('click', async () => {
+            const filename = verifyFilenameEl.value.trim();
+            if (!filename) {
+                alert('Silakan masukkan nama file PDF yang akan diverifikasi!');
+                return;
+            }
+            
+            try {
+                verifyPdfButton.textContent = 'Memverifikasi...';
+                verifyPdfButton.disabled = true;
+                
+                const response = await fetch('/verify-pdf', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: filename })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    let resultHtml = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold;"`;
+                    
+                    if (result.isValid) {
+                        resultHtml += ` class="success">✅ ${result.message}<br><br>`;
+                    } else {
+                        resultHtml += ` class="failure">🚨 ${result.message}<br><br>`;
+                    }
+                    
+                    resultHtml += `<div style="text-align: left; font-weight: normal;">`;
+                    resultHtml += `<strong>Detail Informasi:</strong><br>`;
+                    resultHtml += `Penandatangan: ${result.signatureInfo.signer}<br>`;
+                    resultHtml += `Alasan: ${result.signatureInfo.reason}<br>`;
+                    resultHtml += `Lokasi: ${result.signatureInfo.location}<br>`;
+                    resultHtml += `Waktu: ${new Date(result.signatureInfo.timestamp).toLocaleString()}<br>`;
+                    resultHtml += `File Asli: ${result.signatureInfo.originalFile}<br>`;
+                    resultHtml += `Status Tanda Tangan: ${result.signatureValid ? '✅ Valid' : '❌ Invalid'}<br>`;
+                    resultHtml += `Status Integritas: ${result.integrityValid ? '✅ Utuh' : '❌ Termodifikasi'}`;
+                    resultHtml += `</div></div>`;
+                    
+                    pdfVerificationResultEl.innerHTML = resultHtml;
+                } else {
+                    pdfVerificationResultEl.innerHTML = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold; background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;">🚨 Error: ${result.error}</div>`;
+                }
+            } catch (error) {
+                pdfVerificationResultEl.innerHTML = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold; background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;">🚨 Verification error: ${error.message}</div>`;
+            } finally {
+                verifyPdfButton.textContent = 'Verifikasi PDF';
+                verifyPdfButton.disabled = false;
+            }
+        });
+        
+        // --- QR Code Verification Function ---
+        verifyQrButton.addEventListener('click', async () => {
+            const qrData = qrDataEl.value.trim();
+            if (!qrData) {
+                alert('Silakan masukkan data QR code!');
+                return;
+            }
+            
+            // Validate JSON format
+            try {
+                JSON.parse(qrData);
+            } catch (e) {
+                alert('Format QR code tidak valid. Pastikan data berformat JSON.');
+                return;
+            }
+            
+            try {
+                verifyQrButton.textContent = 'Memverifikasi QR Code...';
+                verifyQrButton.disabled = true;
+                
+                const response = await fetch('/verify-qr', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ qrData: qrData })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    let resultHtml = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold;"`;
+                    
+                    if (result.isValid) {
+                        resultHtml += ` class="success">✅ ${result.message}<br><br>`;
+                    } else {
+                        resultHtml += ` class="failure">🚨 ${result.message}<br><br>`;
+                    }
+                    
+                    resultHtml += `<div style="text-align: left; font-weight: normal;">`;
+                    resultHtml += `<strong>Informasi dari QR Code:</strong><br>`;
+                    resultHtml += `ID Signature: ${result.qrCodeInfo.id}<br>`;
+                    resultHtml += `Penandatangan: ${result.qrCodeInfo.signer}<br>`;
+                    resultHtml += `Waktu: ${new Date(result.qrCodeInfo.timestamp).toLocaleString()}<br>`;
+                    resultHtml += `Dokumen: ${result.qrCodeInfo.document}<br><br>`;
+                    
+                    if (result.signatureInfo) {
+                        resultHtml += `<strong>Informasi Signature Tersimpan:</strong><br>`;
+                        resultHtml += `File PDF: ${result.signatureInfo.filename}<br>`;
+                        resultHtml += `Alasan: ${result.signatureInfo.reason}<br>`;
+                        resultHtml += `Lokasi: ${result.signatureInfo.location}<br>`;
+                        resultHtml += `Status: ${result.isValid ? '✅ Valid dan Terpercaya' : '❌ Tidak Valid'}`;
+                    }
+                    
+                    resultHtml += `</div></div>`;
+                    
+                    qrVerificationResultEl.innerHTML = resultHtml;
+                } else {
+                    qrVerificationResultEl.innerHTML = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold; background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;">🚨 Error: ${result.error}</div>`;
+                }
+            } catch (error) {
+                qrVerificationResultEl.innerHTML = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold; background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;">🚨 QR verification error: ${error.message}</div>`;
+            } finally {
+                verifyQrButton.textContent = 'Verifikasi QR Code';
+                verifyQrButton.disabled = false;
+            }
+        });
+        
+        // --- PDF File Verification Function ---
+        verifyPdfUploadButton.addEventListener('click', async () => {
+            const file = verifyPdfUpload.files[0];
+            if (!file) {
+                alert('Silakan pilih file PDF untuk diverifikasi!');
+                return;
+            }
+            
+            if (file.type !== 'application/pdf') {
+                alert('File harus berformat PDF!');
+                return;
+            }
+            
+            try {
+                verifyPdfUploadButton.textContent = 'Memverifikasi File...';
+                verifyPdfUploadButton.disabled = true;
+                
+                const formData = new FormData();
+                formData.append('pdf', file);
+                
+                const response = await fetch('/verify-pdf-file', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    let resultHtml = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold;"`;
+                    
+                    if (result.isValid) {
+                        resultHtml += ` class="success">✅ ${result.message}<br><br>`;
+                    } else {
+                        resultHtml += ` class="failure">🚨 ${result.message}<br><br>`;
+                    }
+                    
+                    resultHtml += `<div style="text-align: left; font-weight: normal;">`;
+                    resultHtml += `<strong>Informasi File:</strong><br>`;
+                    resultHtml += `Nama File: ${result.filename}<br>`;
+                    resultHtml += `Metode Verifikasi: File Upload<br><br>`;
+                    
+                    if (result.signatureInfo) {
+                        resultHtml += `<strong>Detail Signature:</strong><br>`;
+                        resultHtml += `Penandatangan: ${result.signatureInfo.signer}<br>`;
+                        resultHtml += `Alasan: ${result.signatureInfo.reason}<br>`;
+                        resultHtml += `Lokasi: ${result.signatureInfo.location}<br>`;
+                        resultHtml += `Waktu: ${new Date(result.signatureInfo.timestamp).toLocaleString()}<br>`;
+                        resultHtml += `Tipe Kode: ${result.signatureInfo.codeType}<br>`;
+                        resultHtml += `Status Signature: ${result.signatureValid ? '✅ Valid' : '❌ Invalid'}<br>`;
+                        resultHtml += `Status Integritas: ${result.integrityValid ? '✅ Utuh' : '❌ Termodifikasi'}`;
+                    }
+                    
+                    resultHtml += `</div></div>`;
+                    
+                    pdfVerificationResultEl.innerHTML = resultHtml;
+                } else {
+                    pdfVerificationResultEl.innerHTML = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold; background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;">🚨 ${result.error || result.message}</div>`;
+                }
+            } catch (error) {
+                pdfVerificationResultEl.innerHTML = `<div style="margin-top: 15px; padding: 15px; border-radius: 4px; text-align: center; font-weight: bold; background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;">🚨 Verification error: ${error.message}</div>`;
+            } finally {
+                verifyPdfUploadButton.textContent = 'Verifikasi File PDF';
+                verifyPdfUploadButton.disabled = false;
+            }
+        });
+        
+        // --- Debug Positioning Function ---
+        debugPositionButton.addEventListener('click', async () => {
+            if (!currentUploadedFile) {
+                alert('Silakan upload PDF terlebih dahulu untuk debug positioning!');
+                return;
+            }
+            
+            try {
+                debugPositionButton.textContent = 'Debugging...';
+                debugPositionButton.disabled = true;
+                
+                const response = await fetch('/debug-position', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: currentUploadedFile })
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    let debugHtml = `<div style="font-family: monospace; font-size: 0.8rem; background: #f1f3f4; padding: 10px; border-radius: 4px; margin-top: 10px;">`;
+                    debugHtml += `<strong>📄 PDF Info:</strong><br>`;
+                    debugHtml += `Width: ${result.pdfInfo.width}px, Height: ${result.pdfInfo.height}px<br><br>`;
+                    
+                    debugHtml += `<strong>📍 Signature Areas (X coordinates):</strong><br>`;
+                    result.signatureAreas.forEach((area, index) => {
+                        debugHtml += `${index}: ${area.title} = X: ${area.x}<br>`;
+                    });
+                    
+                    debugHtml += `<br><strong>⚙️ Current Positioning:</strong><br>`;
+                    debugHtml += `Code Y: ${result.currentPositioning.codeY}<br>`;
+                    debugHtml += `Text Offset: ${result.currentPositioning.textOffsetY}<br>`;
+                    debugHtml += `Verification Offset: ${result.currentPositioning.verificationOffsetY}<br><br>`;
+                    
+                    debugHtml += `<strong>💡 Y Position Suggestions:</strong><br>`;
+                    Object.entries(result.recommendations.codeY_suggestions).forEach(([key, value]) => {
+                        debugHtml += `${key.replace('_', ' ')}: ${value}<br>`;
+                    });
+                    
+                    debugHtml += `</div>`;
+                    debugResultEl.innerHTML = debugHtml;
+                } else {
+                    debugResultEl.innerHTML = `<div style="color: red; margin-top: 10px;">Error: ${result.error}</div>`;
+                }
+            } catch (error) {
+                debugResultEl.innerHTML = `<div style="color: red; margin-top: 10px;">Debug error: ${error.message}</div>`;
+            } finally {
+                debugPositionButton.textContent = 'Debug Position Info';
+                debugPositionButton.disabled = false;
+            }
+        });
+
+        // --- Fungsi untuk menandatangani dokumen teks (Legacy) ---
+        signButton.addEventListener('click', async () => {
+            const data = docToSignEl.value;
+            
+            const response = await fetch('/sign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: data })
+            });
+            
+            const result = await response.json();
+            
+            // Tampilkan signature
+            signatureOutputEl.textContent = result.signature;
+
+            // Otomatis salin ke bagian verifikasi untuk memudahkan demo
+            docToVerifyEl.value = result.data;
+            signatureToVerifyEl.textContent = result.signature;
+            verificationResultEl.innerHTML = ''; // Kosongkan hasil verifikasi sebelumnya
+        });
+
+        // --- Fungsi untuk memverifikasi dokumen ---
+        verifyButton.addEventListener('click', async () => {
+            const data = docToVerifyEl.value;
+            const signature = signatureToVerifyEl.textContent;
+
+            const response = await fetch('/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: data, signature: signature })
+            });
+
+            const result = await response.json();
+            
+            // Tampilkan hasil verifikasi
+            if (result.isVerified) {
+                verificationResultEl.textContent = '✅ Terverifikasi! Dokumen ini ASLI dan tidak diubah.';
+                verificationResultEl.className = 'success';
+            } else {
+                verificationResultEl.textContent = '🚨 Verifikasi Gagal! Dokumen ini PALSU atau telah diubah.';
+                verificationResultEl.className = 'failure';
+            }
+        });
+    </script>
+</body>
+</html>

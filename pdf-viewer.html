@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Positioning Tool - TTD-7C</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background: #f5f5f5; 
+        }
+        
+        .container { 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            background: white; 
+            padding: 20px; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); 
+        }
+        
+        .toolbar {
+            background: #343a40;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            color: white;
+        }
+        
+        .toolbar button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .toolbar button:hover { background: #0056b3; }
+        .toolbar button.active { background: #28a745; }
+        
+        .main-content {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .pdf-viewer {
+            flex: 2;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            position: relative;
+            background: white;
+        }
+        
+        #pdf-canvas {
+            display: block;
+            max-width: 100%;
+            cursor: crosshair;
+        }
+        
+        .position-marker {
+            position: absolute;
+            width: 80px;
+            height: 30px;
+            border: 2px solid #ff0000;
+            background: rgba(255, 0, 0, 0.2);
+            cursor: move;
+            display: none;
+        }
+        
+        .position-marker.qr {
+            width: 50px;
+            height: 50px;
+            border-color: #00ff00;
+            background: rgba(0, 255, 0, 0.2);
+        }
+        
+        .position-marker::after {
+            content: attr(data-label);
+            position: absolute;
+            top: -25px;
+            left: 0;
+            background: #333;
+            color: white;
+            padding: 2px 5px;
+            font-size: 10px;
+            white-space: nowrap;
+            border-radius: 3px;
+        }
+        
+        .sidebar {
+            flex: 1;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+        }
+        
+        .coordinate-display {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        
+        .signature-areas {
+            margin-bottom: 20px;
+        }
+        
+        .signature-areas button {
+            display: block;
+            width: 100%;
+            margin: 5px 0;
+            padding: 10px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .signature-areas button:hover { background: #545b62; }
+        .signature-areas button.active { background: #28a745; }
+        
+        .controls {
+            margin-top: 20px;
+        }
+        
+        .controls input, .controls select {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        
+        .test-sign-btn {
+            background: #dc3545 !important;
+            color: white;
+            padding: 12px;
+            font-weight: bold;
+        }
+        
+        .test-sign-btn:hover {
+            background: #c82333 !important;
+        }
+        
+        .info-panel {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 PDF Positioning Tool - TTD-7C</h1>
+        
+        <div class="toolbar">
+            <input type="file" id="pdf-upload" accept=".pdf" style="margin-right: 10px;">
+            <button onclick="loadPDF()">Load PDF</button>
+            <button id="add-barcode-btn" onclick="toggleMode('barcode')">Add Barcode Position</button>
+            <button id="add-qr-btn" onclick="toggleMode('qr')">Add QR Code Position</button>
+            <button onclick="clearMarkers()">Clear All</button>
+            <button onclick="exportCoordinates()">Export Coordinates</button>
+        </div>
+        
+        <div class="main-content">
+            <div class="pdf-viewer">
+                <canvas id="pdf-canvas"></canvas>
+                <div id="barcode-marker" class="position-marker" data-label="Barcode"></div>
+                <div id="qr-marker" class="position-marker qr" data-label="QR Code"></div>
+            </div>
+            
+            <div class="sidebar">
+                <div class="coordinate-display">
+                    <strong>📍 Current Coordinates:</strong><br>
+                    <div id="coordinates-display">
+                        Click on PDF to position markers
+                    </div>
+                </div>
+                
+                <div class="signature-areas">
+                    <strong>Signature Areas:</strong>
+                    <button onclick="positionArea(0)" data-area="0">Ketua/Sekretaris (Kiri)</button>
+                    <button onclick="positionArea(1)" data-area="1">Dosen PA (Tengah)</button>
+                    <button onclick="positionArea(2)" data-area="2">Mahasiswa (Kanan)</button>
+                </div>
+                
+                <div class="info-panel">
+                    <strong>💡 Instructions:</strong><br>
+                    1. Upload PDF file<br>
+                    2. Click "Add Barcode/QR Position"<br>
+                    3. Click on PDF to place marker<br>
+                    4. Drag marker to fine-tune<br>
+                    5. Use "Test Sign" to preview
+                </div>
+                
+                <div class="controls">
+                    <strong>Test Signature:</strong>
+                    <input type="text" id="test-signer" placeholder="Signer Name" value="Muhamad Nur Gunawan">
+                    <select id="test-area">
+                        <option value="0">Ketua/Sekretaris</option>
+                        <option value="1" selected>Dosen PA</option>
+                        <option value="2">Mahasiswa</option>
+                    </select>
+                    <select id="test-code-type">
+                        <option value="barcode">Barcode</option>
+                        <option value="qrcode">QR Code</option>
+                    </select>
+                    <button class="test-sign-btn" onclick="testSignature()">🖊️ Test Sign with Current Position</button>
+                </div>
+                
+                <div id="test-result" style="margin-top: 20px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let pdfDoc = null;
+        let canvas = null;
+        let ctx = null;
+        let currentMode = null;
+        let isDragging = false;
+        let dragTarget = null;
+        let currentFile = null;
+        
+        // PDF.js setup
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        // Signature area coordinates (will be updated from actual positioning)
+        let signatureAreas = [
+            { title: 'Ketua/Sekretaris Program Studi', x: 162, y: 135 },
+            { title: 'Dosen PA', x: 297, y: 135 },
+            { title: 'Mahasiswa', x: 582, y: 135 }
+        ];
+        
+        async function loadPDF() {
+            const fileInput = document.getElementById('pdf-upload');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('Please select a PDF file');
+                return;
+            }
+            
+            currentFile = file;
+            const fileReader = new FileReader();
+            
+            fileReader.onload = async function(e) {
+                const typedarray = new Uint8Array(e.target.result);
+                
+                try {
+                    pdfDoc = await pdfjsLib.getDocument(typedarray).promise;
+                    renderPage(1); // Render last page (where signatures usually are)
+                } catch (error) {
+                    console.error('Error loading PDF:', error);
+                    alert('Error loading PDF: ' + error.message);
+                }
+            };
+            
+            fileReader.readAsArrayBuffer(file);
+        }
+        
+        async function renderPage(pageNumber) {
+            if (!pdfDoc) return;
+            
+            const page = await pdfDoc.getPage(pdfDoc.numPages); // Always use last page
+            canvas = document.getElementById('pdf-canvas');
+            ctx = canvas.getContext('2d');
+            
+            const viewport = page.getViewport({ scale: 1.0 });
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            
+            const renderContext = {
+                canvasContext: ctx,
+                viewport: viewport
+            };
+            
+            await page.render(renderContext).promise;
+            
+            // Setup canvas click handlers
+            setupCanvasHandlers();
+            
+            // Update coordinate display
+            updateCoordinateDisplay();
+        }
+        
+        function setupCanvasHandlers() {
+            canvas.addEventListener('click', handleCanvasClick);
+            canvas.addEventListener('mousedown', handleMouseDown);
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('mouseup', handleMouseUp);
+            
+            // Setup marker drag handlers
+            setupMarkerHandlers('barcode-marker');
+            setupMarkerHandlers('qr-marker');
+        }
+        
+        function setupMarkerHandlers(markerId) {
+            const marker = document.getElementById(markerId);
+            
+            marker.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                isDragging = true;
+                dragTarget = marker;
+            });
+        }
+        
+        function handleCanvasClick(e) {
+            if (!currentMode) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // Convert to PDF coordinates (flip Y axis)
+            const pdfX = x;
+            const pdfY = canvas.height - y;
+            
+            if (currentMode === 'barcode') {
+                positionMarker('barcode-marker', x, y, pdfX, pdfY);
+            } else if (currentMode === 'qr') {
+                positionMarker('qr-marker', x, y, pdfX, pdfY);
+            }
+        }
+        
+        function handleMouseDown(e) {
+            // Handled by marker handlers
+        }
+        
+        function handleMouseMove(e) {
+            if (!isDragging || !dragTarget) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // Convert to PDF coordinates
+            const pdfX = x;
+            const pdfY = canvas.height - y;
+            
+            positionMarker(dragTarget.id, x, y, pdfX, pdfY);
+        }
+        
+        function handleMouseUp(e) {
+            isDragging = false;
+            dragTarget = null;
+        }
+        
+        function positionMarker(markerId, canvasX, canvasY, pdfX, pdfY) {
+            const marker = document.getElementById(markerId);
+            const markerWidth = markerId.includes('qr') ? 50 : 80;
+            const markerHeight = markerId.includes('qr') ? 50 : 30;
+            
+            marker.style.display = 'block';
+            marker.style.left = (canvasX - markerWidth/2) + 'px';
+            marker.style.top = (canvasY - markerHeight/2) + 'px';
+            
+            // Store coordinates
+            marker.dataset.pdfX = pdfX;
+            marker.dataset.pdfY = pdfY;
+            
+            updateCoordinateDisplay();
+        }
+        
+        function updateCoordinateDisplay() {
+            const barcodeMarker = document.getElementById('barcode-marker');
+            const qrMarker = document.getElementById('qr-marker');
+            
+            let display = '';
+            
+            if (barcodeMarker.style.display !== 'none' && barcodeMarker.dataset.pdfX) {
+                display += `Barcode: X=${Math.round(barcodeMarker.dataset.pdfX)}, Y=${Math.round(barcodeMarker.dataset.pdfY)}<br>`;
+            }
+            
+            if (qrMarker.style.display !== 'none' && qrMarker.dataset.pdfX) {
+                display += `QR Code: X=${Math.round(qrMarker.dataset.pdfX)}, Y=${Math.round(qrMarker.dataset.pdfY)}<br>`;
+            }
+            
+            if (!display) {
+                display = 'Click on PDF to position markers';
+            }
+            
+            display += `<br><strong>PDF Size:</strong> ${canvas ? canvas.width + 'x' + canvas.height : 'N/A'}`;
+            
+            document.getElementById('coordinates-display').innerHTML = display;
+        }
+        
+        function toggleMode(mode) {
+            // Reset button states
+            document.getElementById('add-barcode-btn').classList.remove('active');
+            document.getElementById('add-qr-btn').classList.remove('active');
+            
+            if (currentMode === mode) {
+                currentMode = null;
+                canvas.style.cursor = 'default';
+            } else {
+                currentMode = mode;
+                canvas.style.cursor = 'crosshair';
+                document.getElementById('add-' + mode + '-btn').classList.add('active');
+            }
+        }
+        
+        function positionArea(areaIndex) {
+            if (!canvas) {
+                alert('Please load a PDF first');
+                return;
+            }
+            
+            const area = signatureAreas[areaIndex];
+            const canvasX = area.x;
+            const canvasY = canvas.height - area.y;
+            
+            if (currentMode === 'barcode') {
+                positionMarker('barcode-marker', canvasX, canvasY, area.x, area.y);
+            } else if (currentMode === 'qr') {
+                positionMarker('qr-marker', canvasX, canvasY, area.x, area.y);
+            } else {
+                alert('Please select Barcode or QR Code mode first');
+            }
+        }
+        
+        function clearMarkers() {
+            document.getElementById('barcode-marker').style.display = 'none';
+            document.getElementById('qr-marker').style.display = 'none';
+            updateCoordinateDisplay();
+        }
+        
+        function exportCoordinates() {
+            const barcodeMarker = document.getElementById('barcode-marker');
+            const qrMarker = document.getElementById('qr-marker');
+            
+            const coordinates = {
+                pdf_dimensions: {
+                    width: canvas ? canvas.width : null,
+                    height: canvas ? canvas.height : null
+                },
+                positions: {}
+            };
+            
+            if (barcodeMarker.style.display !== 'none' && barcodeMarker.dataset.pdfX) {
+                coordinates.positions.barcode = {
+                    x: Math.round(parseFloat(barcodeMarker.dataset.pdfX)),
+                    y: Math.round(parseFloat(barcodeMarker.dataset.pdfY))
+                };
+            }
+            
+            if (qrMarker.style.display !== 'none' && qrMarker.dataset.pdfX) {
+                coordinates.positions.qr = {
+                    x: Math.round(parseFloat(qrMarker.dataset.pdfX)),
+                    y: Math.round(parseFloat(qrMarker.dataset.pdfY))
+                };
+            }
+            
+            // Copy to clipboard
+            navigator.clipboard.writeText(JSON.stringify(coordinates, null, 2)).then(() => {
+                alert('Coordinates copied to clipboard!');
+            });
+        }
+        
+        async function testSignature() {
+            if (!currentFile) {
+                alert('Please load a PDF first');
+                return;
+            }
+            
+            const barcodeMarker = document.getElementById('barcode-marker');
+            const qrMarker = document.getElementById('qr-marker');
+            const testResult = document.getElementById('test-result');
+            
+            // Get coordinates from markers
+            let customX = null, customY = null;
+            const codeType = document.getElementById('test-code-type').value;
+            
+            if (codeType === 'barcode' && barcodeMarker.style.display !== 'none') {
+                customX = Math.round(parseFloat(barcodeMarker.dataset.pdfX));
+                customY = Math.round(parseFloat(barcodeMarker.dataset.pdfY));
+            } else if (codeType === 'qrcode' && qrMarker.style.display !== 'none') {
+                customX = Math.round(parseFloat(qrMarker.dataset.pdfX));
+                customY = Math.round(parseFloat(qrMarker.dataset.pdfY));
+            }
+            
+            if (customX === null || customY === null) {
+                alert('Please position the marker first by clicking on the PDF');
+                return;
+            }
+            
+            testResult.innerHTML = '<p>⏳ Testing signature with custom coordinates...</p>';
+            
+            try {
+                // Upload PDF to main system
+                const formData = new FormData();
+                formData.append('pdf', currentFile);
+                
+                const uploadResponse = await fetch('/upload-pdf', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const uploadResult = await uploadResponse.json();
+                
+                if (!uploadResponse.ok) {
+                    throw new Error(uploadResult.error);
+                }
+                
+                // Test signature with custom coordinates
+                const signResponse = await fetch('/sign-pdf-custom', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        filename: uploadResult.filename,
+                        signerName: document.getElementById('test-signer').value,
+                        reason: 'Test positioning',
+                        location: 'Position Tool',
+                        codeType: codeType,
+                        customX: customX,
+                        customY: customY
+                    })
+                });
+                
+                const signResult = await signResponse.json();
+                
+                if (signResponse.ok) {
+                    testResult.innerHTML = `
+                        <div style="background: #d4edda; border: 1px solid #c3e6cb; padding: 10px; border-radius: 4px;">
+                            <strong>✅ Test Successful!</strong><br>
+                            Position: X=${customX}, Y=${customY}<br>
+                            <a href="${signResult.downloadUrl}" download="${signResult.signedFilename}">
+                                📥 Download Test PDF
+                            </a>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(signResult.error);
+                }
+                
+            } catch (error) {
+                testResult.innerHTML = `
+                    <div style="background: #f8d7da; border: 1px solid #f5c6cb; padding: 10px; border-radius: 4px;">
+                        <strong>❌ Test Failed:</strong><br>
+                        ${error.message}
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
